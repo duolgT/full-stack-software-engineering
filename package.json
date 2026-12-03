@@ -1,0 +1,25 @@
+{
+  "name": "full-stack-software-engineering",
+  "version": "1.0.0",
+  "description": "My full-stack software engineering learning journey",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/duolgT/full-stack-software-engineering.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/duolgT/full-stack-software-engineering/issues"
+  },
+  "homepage": "https://github.com/duolgT/full-stack-software-engineering#readme",
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}
