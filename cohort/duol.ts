@@ -22,3 +22,5 @@ function introduce(member: CohortMember): string {
 }
 
 console.log(introduce(member));
+
+export {};
