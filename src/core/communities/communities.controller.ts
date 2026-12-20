@@ -1,36 +1,29 @@
-import {
-  Controller,
-  Get,
-  Post,
-  Param,
-  Query,
-  Body,
-} from '@nestjs/common';
-
+import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import { ObjectIdPipe } from '../../common/object-id.pipe';
+import { CreateCommunityDto, JoinCommunityDto } from './communities.dto';
 import { CommunitiesService } from './communities.service';
-import { Community } from './community.type';
 
 @Controller('communities')
 export class CommunitiesController {
-
-  constructor(
-    private readonly communitiesService: CommunitiesService,
-  ) {}
+  constructor(private readonly communities: CommunitiesService) {}
 
   @Get()
-  findAll(@Query('search') search?: string): Community[] {
-    return this.communitiesService.findAll(search);
+  findAll(@Query('search') search?: string) {
+    return this.communities.findAll(search);
   }
 
   @Get(':id')
-  findOne(@Param('id') id: string): Community {
-    return this.communitiesService.findOne(id);
+  findOne(@Param('id', ObjectIdPipe) id: string) {
+    return this.communities.findOne(id);
   }
 
   @Post()
-  create(
-    @Body() data: Pick<Community, 'name' | 'description' | 'type'>,
-  ): Community {
-    return this.communitiesService.create(data);
+  create(@Body() data: CreateCommunityDto) {
+    return this.communities.create(data);
+  }
+
+  @Post(':id/members')
+  join(@Param('id', ObjectIdPipe) id: string, @Body() data: JoinCommunityDto) {
+    return this.communities.join(id, data.userId);
   }
 }

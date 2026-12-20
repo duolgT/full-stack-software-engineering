@@ -1,92 +1,59 @@
-import {
-  Injectable,
-  NotFoundException,
-  BadRequestException,
-} from '@nestjs/common';
-
-import { randomUUID } from 'node:crypto';
-import { Community } from './community.type';
+import { BadRequestException, Injectable, OnModuleInit } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { Model } from 'mongoose';
+import { required, write } from '../../common/database';
+import { Membership } from '../memberships/membership.schema';
+import { UsersService } from '../users/users.service';
+import { Community } from './community.schema';
+import { CreateCommunityDto } from './communities.dto';
 
 @Injectable()
-export class CommunitiesService {
+export class CommunitiesService implements OnModuleInit {
+  constructor(
+    @InjectModel('Community') private readonly communities: Model<Community>,
+    @InjectModel('Membership') private readonly memberships: Model<Membership>,
+    private readonly users: UsersService,
+  ) {}
 
-  private readonly communities: Community[] = [
-    {
-      id: '1',
-      name: 'Umoja Estate',
-      description: 'A residential community',
-      type: 'estate',
-      createdAt: new Date(),
-    },
-    {
-      id: '2',
-      name: 'Developers Kenya',
-      description: 'A community for software developers',
-      type: 'professional',
-      createdAt: new Date(),
-    },
-    {
-      id: '3',
-      name: 'Football Club',
-      description: 'A community for football lovers',
-      type: 'sports',
-      createdAt: new Date(),
-    },
-  ];
-
-  findAll(search?: string): Community[] {
-    if (!search?.trim()) {
-      return this.communities;
-    }
-
-    const query = search.trim().toLowerCase();
-
-    return this.communities.filter((community) =>
-      community.name.toLowerCase().includes(query),
-    );
+  async onModuleInit() {
+    await Promise.all([this.communities.init(), this.memberships.init()]);
   }
 
-  findOne(id: string): Community {
-    const community = this.communities.find(
-      (community) => community.id === id,
-    );
-
-    if (!community) {
-      throw new NotFoundException(
-        `Community with ID ${id} not found`,
-      );
+  findAll(search?: string) {
+    if (search !== undefined && typeof search !== 'string') {
+      throw new BadRequestException('Expected one search string');
     }
-
-    return community;
+    const term = search?.trim();
+    return this.communities.find(term ? { $text: { $search: term } } : {}).exec();
   }
 
-  create(
-    data: Pick<Community, 'name' | 'description' | 'type'>,
-  ): Community {
-    if (
-      !data ||
-      typeof data.name !== 'string' ||
-      typeof data.description !== 'string' ||
-      typeof data.type !== 'string' ||
-      !data.name.trim() ||
-      !data.description.trim() ||
-      !data.type.trim()
-    ) {
-      throw new BadRequestException(
-        'Name, description and type are required',
-      );
-    }
+  async findOne(id: string) {
+    return required(await this.communities.findById(id), 'Community');
+  }
 
-    const community: Community = {
-      id: randomUUID(),
-      name: data.name.trim(),
-      description: data.description.trim(),
-      type: data.type.trim(),
-      createdAt: new Date(),
-    };
+  async create({ userId, name, description, type }: CreateCommunityDto) {
+    const slug = name.normalize('NFKC').toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '');
+    if (!slug) throw new BadRequestException('Name needs a letter or number');
+    const creator = await this.users.findOne(userId);
 
-    this.communities.push(community);
+    return write(() => this.communities.db.transaction(async session => {
+      const community = new this.communities({
+        name, description, type, slug, createdBy: creator._id,
+      });
+      await community.save({ session });
+      await new this.memberships({
+        communityId: community._id, userId: creator._id, role: 'admin',
+      }).save({ session });
+      return community;
+    }), 'Community slug already exists');
+  }
 
-    return community;
+  async join(id: string, userId: string) {
+    const community = await this.findOne(id);
+    const user = await this.users.findOne(userId);
+    return write(() => this.memberships.create({
+      communityId: community._id, userId: user._id, role: 'member',
+    }), 'User already belongs to this community');
   }
 }
