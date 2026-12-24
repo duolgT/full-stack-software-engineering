@@ -33,14 +33,31 @@ test('Core data layer with an isolated database', async t => {
     assert.equal(res.status, status, path + ' ' + JSON.stringify(data));
     return data;
   }
-  const person = {name:'Amina',email:'amina@example.org',profile:{location:'Kakuma'},skills:['React']};
+  const person = {
+    displayName: 'Amina', email: 'amina@example.org',
+    profile: { location: 'Kakuma', bio: 'Developer', skills: [{ name: 'React' }] },
+  };
   await request('users',400,{...person,password:'invalid'});
   await request('users',400,{...person,skills:[7]});
+  await request('users',400,{...person,profile:{skills:[7]}});
+  await request('users',400,{...person,profile:{skills:[{name:'React',verified:true}]}});
+  await request('users',400,{...person,role:'admin'});
+  await request('users',400,{email:'missing@example.org'});
   const a = await request('users',201,person);
-  assert.equal((await request('users/'+a._id,200)).profile.location,'Kakuma');
+  const retrieved = await request('users/'+a._id,200);
+  assert.equal(retrieved.displayName,'Amina');
+  assert.equal(retrieved.role,'member');
+  assert.equal(retrieved.profile.location,'Kakuma');
+  assert.deepEqual(retrieved.profile.skills,[{name:'React',verified:false,source:'self'}]);
+  assert.equal(retrieved.profile._id,undefined);
+  assert.equal(retrieved.profile.skills[0]._id,undefined);
+  const raw = await mongoose.connection.collection('users').findOne({_id:new mongoose.Types.ObjectId(a._id)});
+  assert.equal(raw.profile.skills[0].name,'React');
   await request('users',409,person);
   await request('users/bad',400);
-  const b = await request('users',201,{name:'Kim',email:'kim@example.org'});
+  const b = await request('users',201,{name:'Kim',email:'kim@example.org',skills:['MongoDB']});
+  assert.equal(b.displayName,'Kim');
+  assert.equal(b.profile.skills[0].name,'MongoDB');
   const body = {name:'Developers Kenya',description:'Coding in Kakuma',type:'professional',userId:a._id};
   await request('communities',400,{...body,userId:'bad'});
   const c = await request('communities',201,body);
@@ -51,6 +68,11 @@ test('Core data layer with an isolated database', async t => {
   await request(path,200);
   const members = path+'/members';
   const admin = await mongoose.connection.collection('memberships').findOne({communityId:new mongoose.Types.ObjectId(c._id)});
+  const communityIndexes = await mongoose.connection.collection('communities').indexes();
+  assert.ok(communityIndexes.some(x=>x.unique===true && x.key.slug===1));
+  assert.ok(communityIndexes.some(x=>x.weights?.name===1 && x.weights?.description===1));
+  const membershipIndexes = await mongoose.connection.collection('memberships').indexes();
+  assert.ok(membershipIndexes.some(x=>x.unique===true && x.key.communityId===1 && x.key.userId===1));
   assert.equal(admin.role,'admin');
   assert.equal(String(admin.userId),a._id);
   await request(members,409,{userId:a._id});
