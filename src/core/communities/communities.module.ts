@@ -1,8 +1,8 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
-import { MembershipSchema } from '../memberships/membership.schema';
+import { Membership, MembershipSchema } from './schemas/membership.schema';
 import { UsersModule } from '../users/users.module';
-import { CommunitySchema } from './community.schema';
+import { Community, CommunitySchema } from './schemas/community.schema';
 import { CommunitiesController } from './communities.controller';
 import { CommunitiesService } from './communities.service';
 
@@ -10,8 +10,8 @@ import { CommunitiesService } from './communities.service';
   imports: [
     UsersModule,
     MongooseModule.forFeature([
-      { name: 'Community', schema: CommunitySchema },
-      { name: 'Membership', schema: MembershipSchema },
+      { name: Community.name, schema: CommunitySchema },
+      { name: Membership.name, schema: MembershipSchema },
     ]),
   ],
   controllers: [CommunitiesController],

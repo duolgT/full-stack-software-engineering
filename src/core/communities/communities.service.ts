@@ -2,16 +2,16 @@ import { BadRequestException, Injectable, OnModuleInit } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { required, write } from '../../common/database';
-import { Membership } from '../memberships/membership.schema';
+import { Membership } from './schemas/membership.schema';
 import { UsersService } from '../users/users.service';
-import { Community } from './community.schema';
+import { Community } from './schemas/community.schema';
 import { CreateCommunityDto } from './communities.dto';
 
 @Injectable()
 export class CommunitiesService implements OnModuleInit {
   constructor(
-    @InjectModel('Community') private readonly communities: Model<Community>,
-    @InjectModel('Membership') private readonly memberships: Model<Membership>,
+    @InjectModel(Community.name) private readonly communities: Model<Community>,
+    @InjectModel(Membership.name) private readonly memberships: Model<Membership>,
     private readonly users: UsersService,
   ) {}
 
